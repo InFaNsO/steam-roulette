@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Steam Roulette</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- CONFETTI CANVAS (full-screen, pointer-events:none) -->
+  <canvas id="confettiCanvas" class="confetti-canvas hidden"></canvas>
+
+  <!-- CINEMATIC OVERLAY — dark backdrop + spotlight box -->
+  <div id="cinematicOverlay" class="cinematic-overlay hidden">
+    <div id="spotlightBox" class="spotlight-box">
+      <div id="spotlightLabel" class="spotlight-label"></div>
+      <div id="spotlightValue" class="spotlight-value"></div>
+    </div>
+  </div>
+
+  <!-- SIDE STACK (cinematic reveal accumulator) -->
+  <div id="sideStack" class="side-stack hidden"></div>
+
+  <!-- OVERLAY (closes drawer) -->
+  <div id="overlay" class="overlay hidden"></div>
+
+  <!-- HAMBURGER DRAWER -->
+  <aside id="drawer" class="drawer">
+    <div class="drawer-header">
+      <span class="drawer-title">FILTERS</span>
+      <button id="closeDrawer" class="close-btn" aria-label="Close">✕</button>
+    </div>
+
+    <div class="filters">
+
+      <div class="filter-group">
+        <label class="filter-label">PRICE (USD)</label>
+        <div class="range-row">
+          <div class="range-field">
+            <span class="range-prefix">$</span>
+            <input type="number" id="minprice" value="0" min="0" max="100" step="0.5">
+          </div>
+          <span class="range-sep">→</span>
+          <div class="range-field">
+            <span class="range-prefix">$</span>
+            <input type="number" id="maxprice" value="5" min="0" max="100" step="0.5">
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label">GAME TAGS</label>
+        <div class="tag-mode-row">
+          <label class="radio-label"><input type="radio" name="tagMode" value="and" checked> ALL (AND)</label>
+          <label class="radio-label"><input type="radio" name="tagMode" value="or"> ANY (OR)</label>
+        </div>
+        <div class="tag-search-wrap">
+          <input type="text" id="tagSearch" placeholder="Search tags…" autocomplete="off">
+          <div id="tagDropdown" class="tag-dropdown hidden"></div>
+        </div>
+        <div id="selectedTags" class="selected-tags"></div>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label">RELEASE WINDOW</label>
+        <select id="dateMonths">
+          <option value="3">Last 3 months</option>
+          <option value="6">Last 6 months</option>
+          <option value="12">Last 12 months</option>
+          <option value="24" selected>Last 24 months</option>
+          <option value="36">Last 36 months</option>
+          <option value="60">Last 5 years</option>
+          <option value="any">Any time</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label">MIN REVIEW SCORE</label>
+        <select id="minScore">
+          <option value="0">Any</option>
+          <option value="5">Mixed+</option>
+          <option value="7" selected>Mostly Positive+</option>
+          <option value="8">Very Positive+</option>
+          <option value="9">Overwhelmingly Positive</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label">MIN REVIEW COUNT</label>
+        <input type="number" id="minReviews" value="10" min="0" step="10">
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label">STEAM DECK</label>
+        <select id="deckCompat">
+          <option value="0">Any</option>
+          <option value="1">Verified Only</option>
+          <option value="2">Verified + Playable</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label class="filter-label">EARLY ACCESS</label>
+        <label class="toggle-label">
+          <input type="checkbox" id="earlyAccess">
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="toggle-text">Include Early Access</span>
+        </label>
+      </div>
+
+    </div><!-- /filters -->
+
+    <div class="drawer-footer">
+      <button id="fetchBtn" class="fetch-btn">
+        <span id="fetchBtnText">FETCH GAMES</span>
+      </button>
+      <div id="candidateCount" class="candidate-count"></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="page">
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <button id="hamburger" class="hamburger" aria-label="Open filters">
+        <span></span><span></span><span></span>
+      </button>
+      <h1 class="topbar-title">STEAM ROULETTE</h1>
+      <div id="topbarCount" class="topbar-count"></div>
+      <button id="muteBtn" class="mute-btn" aria-label="Toggle sound" title="Toggle sound">🔊</button>
+    </header>
+
+    <!-- STATS BAR (appears after successful fetch) -->
+    <div id="statsBar" class="stats-bar hidden">
+      <div class="stats-section stats-section--tags">
+        <div class="stats-section-label">TAGS</div>
+        <div id="statsTagsContent" class="stats-tags-content">Any</div>
+      </div>
+      <div class="stats-section stats-section--price">
+        <div class="stats-section-label">PRICE</div>
+        <div id="statsPriceContent" class="stats-big"></div>
+      </div>
+      <div class="stats-section stats-section--release">
+        <div class="stats-section-label">RELEASE</div>
+        <div id="statsReleaseContent" class="stats-big"></div>
+      </div>
+    </div>
+
+    <!-- MACHINE -->
+    <div class="machine-wrap">
+      <div class="machine-frame">
+        <div class="machine-lights">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="reel-window">
+          <div class="scanlines"></div>
+          <div id="reelStrip" class="reel-strip">
+            <div class="reel-placeholder">
+              <div class="placeholder-icon">🎮</div>
+              <div class="placeholder-text">OPEN FILTERS<br>&amp; FETCH GAMES</div>
+            </div>
+          </div>
+          <div class="reel-fade top-fade"></div>
+          <div class="reel-fade bottom-fade"></div>
+          <div class="reel-selector"></div>
+        </div>
+        <div class="machine-lights">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROLL BUTTON -->
+    <div class="roll-wrap">
+      <button id="rollBtn" class="roll-btn" disabled>
+        <span class="roll-text">ROLL!</span>
+        <span class="roll-sub" id="rollSub">FETCH GAMES FIRST</span>
+      </button>
+    </div>
+
+    <!-- STATUS -->
+    <div id="statusMsg" class="status-msg"></div>
+
+    <!-- RESULT PANEL -->
+    <div id="resultPanel" class="result-panel hidden">
+      <div class="result-header-img-wrap">
+        <img id="resultHeaderImg" src="" alt="" class="result-header-img">
+      </div>
+      <div class="result-info">
+        <div class="result-name-row">
+          <h2 id="resultName" class="result-name"></h2>
+          <div id="resultScore" class="result-score-badge"></div>
+        </div>
+        <div class="result-meta">
+          <span id="resultPrice" class="result-price"></span>
+          <span class="result-dot">·</span>
+          <span id="resultDate"></span>
+          <span class="result-dot">·</span>
+          <span id="resultReviews"></span>
+        </div>
+        <div class="result-actions">
+          <a id="steamLink" href="#" target="_blank" rel="noopener" class="steam-btn">OPEN ON STEAM ↗</a>
+        </div>
+        <div class="verdict-row">
+          <span class="verdict-label">VERDICT:</span>
+          <button class="verdict-btn ignore"    data-verdict="IGNORE">IGNORE</button>
+          <button class="verdict-btn few-more"  data-verdict="A FEW MORE HOURS">A FEW MORE HOURS</button>
+          <button class="verdict-btn finish"    data-verdict="FINISH">FINISH</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /page -->
+
+  <script src="app.js"></script>
+</body>
+</html>
